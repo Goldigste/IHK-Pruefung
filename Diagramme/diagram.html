@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3‑Tier Architektur – GoldiMental Shop (AWS)</title>
+  <meta name="description" content="Best‑Practices 3‑Tier Architekturdiagramm für den GoldiMental Shop als eigenständige HTML‑Datei." />
+  <style>
+    :root{
+      --bg:#0b1120;--panel:#0f172a;--card:#0b1220;--line:#334155;--muted:#94a3b8;--text:#e5e7eb;--brand:#22c55e;--brand2:#06b6d4;--accent:#f59e0b;--db:#64748b;--app:#0ea5e9;--web:#22c55e;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:radial-gradient(1200px 400px at 0% 0%, rgba(6,182,212,.12), transparent 40%),var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Inter,Arial}
+    a{color:#7dd3fc;text-decoration:none}
+    header{position:sticky;top:0;z-index:10;background:rgba(2,6,23,.7);backdrop-filter:blur(8px);border-bottom:1px solid rgba(148,163,184,.15)}
+    .wrap{max-width:1200px;margin:0 auto;padding:16px 20px}
+    h1{margin:0;font-size:clamp(20px,3vw,28px)}
+    .muted{color:var(--muted)}
+    .legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+    .chip{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid rgba(148,163,184,.25);border-radius:999px;background:linear-gradient(180deg,#0f172a,#0b1220)}
+    .dot{width:12px;height:12px;border-radius:50%}
+
+    .canvas{max-width:1200px;margin:18px auto;padding:16px}
+    .board{position:relative;background:linear-gradient(180deg,#0b1220,#0b1224);border:1px solid rgba(148,163,184,.2);border-radius:18px;box-shadow:0 10px 25px rgba(0,0,0,.35);overflow:hidden}
+    .board .in{position:relative}
+
+    .card{position:absolute;min-width:200px;max-width:320px;background:linear-gradient(180deg,#0f172a,#0b1220);border:1px solid rgba(148,163,184,.2);border-radius:16px;padding:12px 14px}
+    .card h3{margin:0 0 6px;font-size:16px}
+    .s{font-size:13px}
+    .badge{display:inline-block;padding:3px 8px;border-radius:999px;border:1px solid rgba(148,163,184,.25);color:var(--muted);font-size:12px}
+
+    .tier{position:absolute;left:0;right:0;padding:8px 0;color:var(--muted);text-align:center;font-weight:600}
+    .t1{top:60px}.t2{top:280px}.t3{top:520px}
+
+    .print{margin:14px 0 0;text-align:right}
+    .btn{display:inline-block;padding:8px 12px;border:1px solid rgba(148,163,184,.25);border-radius:10px;background:#0f172a;color:var(--text);cursor:pointer}
+
+    @media (max-width:980px){
+      .board{transform-origin:top left;scale:.9}
+    }
+    @media (max-width:860px){
+      .board{scale:.8}
+    }
+    @media (max-width:760px){
+      .board{scale:.7}
+    }
+    @media print{
+      body{background:#fff;color:#000}
+      header,.print{display:none}
+      .board{border:none;box-shadow:none}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>3‑Tier Architektur – GoldiMental Shop (AWS)</h1>
+      <div class="muted">Best‑Practices Diagramm (Präsentation & Druck geeignet). Frontend (Web), Backend (App), Daten (DB) sauber getrennt.</div>
+      <div class="legend">
+        <span class="chip"><span class="dot" style="background:#22c55e"></span>Web‑Tier</span>
+        <span class="chip"><span class="dot" style="background:#0ea5e9"></span>App‑Tier</span>
+        <span class="chip"><span class="dot" style="background:#64748b"></span>DB‑Tier</span>
+        <span class="chip"><span class="dot" style="background:#f59e0b"></span>Edge / Security</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="canvas">
+    <div class="board" role="img" aria-label="3‑Tier Architekturdiagramm">
+      <svg viewBox="0 0 1200 700" width="100%" height="auto" preserveAspectRatio="xMidYMin slice">
+        <!-- Grid lines / swimlanes -->
+        <defs>
+          <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0b1222"/>
+            <stop offset="100%" stop-color="#0b1326"/>
+          </linearGradient>
+          <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+            <polygon points="0 0, 12 6, 0 12" fill="#94a3b8"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="1200" height="700" fill="url(#gl)"/>
+        <g stroke="#334155" stroke-dasharray="6 8" opacity="0.6">
+          <line x1="0" y1="120" x2="1200" y2="120"/>
+          <line x1="0" y1="360" x2="1200" y2="360"/>
+          <line x1="0" y1="600" x2="1200" y2="600"/>
+        </g>
+
+        <!-- Edges (arrows) -->
+        <g stroke="#94a3b8" stroke-width="2.2" fill="none" marker-end="url(#arrow)">
+          <!-- Client to Edge -->
+          <path d="M150,70 C250,90 300,90 380,110" />
+          <!-- Edge to Web tier -->
+          <path d="M450,150 C480,190 520,210 560,230" />
+          <!-- Web to App (API) -->
+          <path d="M760,260 C820,300 860,320 900,340" />
+          <!-- App to DB -->
+          <path d="M980,380 C1000,440 1000,500 980,560" />
+          <!-- Web to Object Storage (images) -->
+          <path d="M680,250 C640,290 580,300 520,310" />
+        </g>
+
+        <!-- Client -->
+        <g>
+          <rect x="80" y="40" width="120" height="60" rx="10" fill="#0f172a" stroke="#475569"/>
+          <text x="140" y="75" fill="#e5e7eb" text-anchor="middle" font-size="14">Browser / Nutzer</text>
+        </g>
+
+        <!-- Edge / Security layer -->
+        <g>
+          <rect x="360" y="110" width="160" height="70" rx="12" fill="#1f2937" stroke="#f59e0b"/>
+          <text x="440" y="135" fill="#fde68a" text-anchor="middle" font-size="13">Amazon CloudFront (CDN)</text>
+          <text x="440" y="155" fill="#fde68a" text-anchor="middle" font-size="12">AWS WAF · TLS · Rate‑Limit · Route 53 DNS</text>
+        </g>
+
+        <!-- Web tier (Static Frontend) -->
+        <g>
+          <rect x="560" y="200" width="220" height="100" rx="14" fill="#052e1a" stroke="#22c55e"/>
+          <text x="670" y="225" fill="#d1fae5" text-anchor="middle" font-size="14">Web‑Tier (Frontend)</text>
+          <text x="670" y="245" fill="#a7f3d0" text-anchor="middle" font-size="12">S3 Static Website + CloudFront</text>
+          <text x="670" y="265" fill="#a7f3d0" text-anchor="middle" font-size="12">index.html · style.css · script.js</text>
+        </g>
+
+        <!-- Object Storage for assets/images -->
+        <g>
+          <rect x="420" y="300" width="180" height="70" rx="12" fill="#0b1220" stroke="#22d3ee"/>
+          <text x="510" y="325" fill="#bae6fd" text-anchor="middle" font-size="13">Amazon S3 (Assets)</text>
+          <text x="510" y="345" fill="#bae6fd" text-anchor="middle" font-size="12">/images/*</text>
+        </g>
+
+        <!-- App tier (API/Auth) -->
+        <g>
+          <rect x="880" y="320" width="220" height="110" rx="14" fill="#082f49" stroke="#0ea5e9"/>
+          <text x="990" y="350" fill="#bae6fd" text-anchor="middle" font-size="14">App‑Tier (API/Auth)</text>
+          <text x="990" y="370" fill="#bae6fd" text-anchor="middle" font-size="12">API Gateway → Lambda (Node.js)</text>
+          <text x="990" y="390" fill="#bae6fd" text-anchor="middle" font-size="12">Cognito (optional) · IAM/Auth</text>
+        </g>
+
+        <!-- DB tier -->
+        <g>
+          <rect x="900" y="560" width="180" height="80" rx="14" fill="#111827" stroke="#64748b"/>
+          <text x="990" y="590" fill="#e5e7eb" text-anchor="middle" font-size="14">DB‑Tier</text>
+          <text x="990" y="610" fill="#cbd5e1" text-anchor="middle" font-size="12">Amazon RDS (MySQL/PostgreSQL)</text>
+        </g>
+
+        <!-- Extras: Monitoring & CI/CD -->
+        <g>
+          <rect x="120" y="300" width="200" height="70" rx="12" fill="#0f172a" stroke="#94a3b8"/>
+          <text x="220" y="325" fill="#e5e7eb" text-anchor="middle" font-size="13">Amazon CloudWatch</text>
+          <text x="220" y="345" fill="#94a3b8" text-anchor="middle" font-size="12">Metrics · Logs · Alarms</text>
+        </g>
+        <g>
+          <rect x="120" y="560" width="220" height="80" rx="12" fill="#0f172a" stroke="#94a3b8"/>
+          <text x="230" y="590" fill="#e5e7eb" text-anchor="middle" font-size="13">AWS CodePipeline/CodeBuild</text>
+          <text x="230" y="610" fill="#94a3b8" text-anchor="middle" font-size="12">Build · Test · Deploy (ECS/Lambda)</text>
+        </g>
+
+        <!-- Tier labels -->
+        <text x="600" y="110" fill="#94a3b8" text-anchor="middle" font-size="13">Edge / Security</text>
+        <text x="600" y="350" fill="#94a3b8" text-anchor="middle" font-size="13">Web‑Tier (Präsentation)</text>
+        <text x="600" y="590" fill="#94a3b8" text-anchor="middle" font-size="13">App‑ & Daten‑Tier</text>
+      </svg>
+
+      <!-- Absolute positioned description cards to the diagram -->
+      <div class="in" style="height:0">
+        <div class="card" style="left:540px;top:215px;border-color:#16a34a">
+          <h3>Frontend</h3>
+          <div class="s">Static Files (S3 + CloudFront):<br> <span class="badge">index.html</span> · <span class="badge">style.css</span> · <span class="badge">script.js</span></div>
+          <div class="s" style="margin-top:6px">Spricht nur per <strong>HTTPS</strong> mit dem API‑Tier.</div>
+        </div>
+        <div class="card" style="left:880px;top:330px;border-color:#0ea5e9">
+          <h3>Auth/API (AWS)</h3>
+          <div class="s">Option A: <strong>API Gateway → Lambda</strong> (Node.js).<br> Option B: <strong>ALB → ECS Fargate</strong> (Express). Auth: Cognito/JWT, CORS eng.</div>
+        </div>
+        <div class="card" style="left:900px;top:565px;border-color:#64748b">
+          <h3>Datenbank</h3>
+          <div class="s">Amazon <strong>RDS</strong> (MySQL/PostgreSQL) in Private Subnets · Automated Backups.</div>
+        </div>
+        <div class="card" style="left:360px;top:120px;border-color:#f59e0b">
+          <h3>Edge</h3>
+          <div class="s">Route 53 DNS · CloudFront CDN · AWS WAF · ACM TLS · DDoS (Shield Standard).</div>
+        </div>
+      </div>
+    </div>
+
+    <section class="wrap" style="margin-top:16px">
+      <h2 style="margin:0 0 6px">Erläuterungen & Best Practices</h2>
+      <ul class="muted" style="margin-left:18px">
+        <li><strong>Web‑Tier</strong>: <code>Amazon S3</code> für statische Dateien hinter <code>CloudFront</code>. Assets (Bilder) direkt aus S3, optional Signed URLs.</li>
+        <li><strong>App‑Tier</strong>: Option A <code>API Gateway → Lambda</code> (serverless, kosteneffizient). Option B <code>ALB → ECS Fargate</code> (Container mit Express). CORS nur für erlaubte Origins, Auth via <code>Amazon Cognito</code> oder JWT.</li>
+        <li><strong>DB‑Tier</strong>: <code>Amazon RDS</code> (MySQL/PostgreSQL) in **privaten Subnetzen** einer VPC; Security Groups nur vom App‑Tier; regelmäßige Snapshots/Backups.</li>
+        <li><strong>Security</strong>: <code>AWS WAF</code> vor CloudFront, <code>ACM</code>‑Zertifikate, <code>HSTS</code>, Secrets in <code>AWS Secrets Manager</code>/<code>SSM Parameter Store</code>, keine Secrets im Client.</li>
+        <li><strong>Observability</strong>: <code>CloudWatch Logs/Metrics/Alarms</code>, verteiltes Tracing (X‑Ray optional), Zugriffsauswertung via CloudFront/ALB Logs (S3).</li>
+        <li><strong>CI/CD</strong>: <code>CodePipeline/CodeBuild</code> (oder GitHub Actions) → Deploy nach Staging → manuelle Freigabe → Prod (ECS Service Update oder Lambda Version/Alias).</li>
+        <li><strong>Netzwerk</strong>: <code>Route 53</code> DNS, VPC mit **Public Subnet** (ALB/ECS, ggf. NAT) & **Private Subnet** (RDS). Security Groups & NACLs restriktiv.</li>
+      </ul>
+      <div class="print"><button class="btn" onclick="window.print()">🖨️ Diagramm drucken</button></div>
+    </section>
+  </main>
+</body>
+</html>

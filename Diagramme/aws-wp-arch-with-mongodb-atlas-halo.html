@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WordPress auf AWS – Architektur mit MongoDB Atlas (ohne ElastiCache & ohne EFS Mount Targets)</title>
+<style>
+  :root{
+    --bg:#0b1020;--ink:#e9ecf1;--muted:#9fb0d0;--card:#121a33;--line:#2a3a6a;
+    --green:#27ae60;--blue:#4aa3ff;--purple:#9b59b6;--orange:#f39c12;--pink:#ff6b81;
+  }
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif}
+  header{padding:18px 20px;border-bottom:1px solid #1c2750;background:#0d1430;position:sticky;top:0}
+  h1{margin:0;font-size:clamp(18px,2vw,22px)}
+  .wrap{max-width:1200px;margin:24px auto;padding:0 16px}
+  .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0 22px 0}
+  .pill{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 12px;font-size:14px;color:var(--muted)}
+  .note{color:var(--muted);font-size:14px}
+  svg{width:100%;height:auto;background:#0b1020;border:1px solid #1c2750;border-radius:12px;box-shadow:0 6px 30px rgba(0,0,0,.35)}
+  text{font-family:inherit;fill:var(--ink);font-size:12px;paint-order:stroke fill markers;stroke:#0b1020;stroke-width:3px}
+  .box{fill:rgba(255,255,255,0.02);stroke:#284077;stroke-width:1.2}
+  .zone{fill:rgba(106,166,255,0.07);stroke:#375a9e;stroke-dasharray:4 3}
+  .pub{fill:rgba(39, 174, 96,0.10);stroke:#2e8b57}
+  .priv{fill:rgba(96,125,139,0.12);stroke:#3a5568}
+  .card{fill:#111936;stroke:#2a3a6a;rx:10;ry:10}
+  .arrow{stroke:#6aa6ff;stroke-width:1.5;fill:none;marker-end:url(#arrow);stroke-linecap:round;opacity:.85}
+  .arrow2{stroke:#27ae60;stroke-width:1.5;fill:none;marker-end:url(#arrow);stroke-linecap:round;opacity:.85}
+  .label{font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <h1>WordPress auf AWS – Architektur mit MongoDB Atlas (Login) — <span style="color:#9fb0d0">ohne ElastiCache & ohne EFS Mount Targets</span></h1>
+</header>
+
+<div class="wrap">
+  <div class="legend">
+    <div class="pill">Edge: Route 53 → CloudFront → (S3 für statische Assets)</div>
+    <div class="pill">VPC: IGW, ALB, NAT, Bastion, App‑Subnets (EC2/WordPress), Data‑Subnets (Aurora)</div>
+    <div class="pill">Daten: Aurora (Master/Replica) für WP‑Daten, EFS für <code>wp-content</code></div>
+    <div class="pill">Neu: MongoDB Atlas (Login/Auth) via PrivateLink/VPC‑Peering</div>
+  </div>
+  <p class="note">MongoDB Atlas wird außerhalb der VPC gezeigt und über <strong>PrivateLink oder VPC‑Peering</strong> sicher angebunden. ElastiCache & EFS‑Mount‑Targets bleiben weggelassen.</p>
+
+  <svg viewBox="0 0 1400 840" role="img" aria-label="AWS Architekturdiagramm mit MongoDB Atlas">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#6aa6ff" />
+      </marker>
+    </defs>
+
+    <!-- Region / VPC -->
+    <rect class="zone" x="180" y="40" width="1020" height="740" rx="12"/>
+    <text x="190" y="60" class="label">Region</text>
+
+    <rect class="box" x="200" y="80" width="980" height="680" rx="12"/>
+    <text x="210" y="100" class="label">VPC</text>
+
+    <!-- Edge / Left column -->
+    <rect class="card" x="20" y="70" width="140" height="80"/>
+    <text x="30" y="95" class="label">Route 53</text>
+    <text x="30" y="115">DNS</text>
+
+    <rect class="card" x="20" y="170" width="140" height="90"/>
+    <text x="30" y="200" class="label">CloudFront</text>
+    <text x="30" y="220">CDN / WAF</text>
+
+    <rect class="card" x="20" y="280" width="140" height="90"/>
+    <text x="30" y="310" class="label">S3 Bucket</text>
+    <text x="30" y="330">WP‑Assets</text>
+
+    <!-- Internet Gateway -->
+    <rect class="card" x="220" y="120" width="160" height="60"/>
+    <text x="230" y="150" class="label">Internet Gateway</text>
+
+    <!-- Public Subnets -->
+    <rect class="pub" x="220" y="200" width="420" height="180" rx="10"/>
+    <text x="230" y="218" class="label">Public Subnet (AZ A)</text>
+    <rect class="card" x="250" y="240" width="180" height="90"/>
+    <text x="260" y="268" class="label">Application</text>
+    <text x="260" y="286" class="label">Load Balancer</text>
+
+    <rect class="card" x="450" y="240" width="170" height="60"/>
+    <text x="460" y="270" class="label">NAT Gateway (AZ A)</text>
+
+    <rect class="pub" x="660" y="200" width="480" height="180" rx="10"/>
+    <text x="670" y="218" class="label">Public Subnet (AZ B)</text>
+    <rect class="card" x="680" y="240" width="180" height="60"/>
+    <text x="690" y="270" class="label">NAT Gateway (AZ B)</text>
+
+    <!-- Private App Subnets -->
+    <rect class="priv" x="220" y="410" width="420" height="160" rx="10"/>
+    <text x="230" y="428" class="label">Private Subnet (App) – AZ A</text>
+    <rect class="card" x="250" y="450" width="180" height="90"/>
+    <text x="260" y="478" class="label">WordPress</text>
+    <text x="260" y="496">EC2 – Auto Scaling</text>
+
+    <rect class="priv" x="660" y="410" width="480" height="160" rx="10"/>
+    <text x="670" y="428" class="label">Private Subnet (App) – AZ B</text>
+    <rect class="card" x="690" y="450" width="180" height="90"/>
+    <text x="700" y="478" class="label">WordPress</text>
+    <text x="700" y="496">EC2 – Auto Scaling</text>
+
+    <!-- Private Data Subnets -->
+    <rect class="priv" x="220" y="590" width="420" height="150" rx="10"/>
+    <text x="230" y="608" class="label">Private Subnet (Data) – AZ A</text>
+    <rect class="card" x="250" y="630" width="200" height="80"/>
+    <text x="260" y="658" class="label">Aurora – Master</text>
+
+    <rect class="priv" x="660" y="590" width="480" height="150" rx="10"/>
+    <text x="670" y="608" class="label">Private Subnet (Data) – AZ B</text>
+    <rect class="card" x="690" y="630" width="220" height="80"/>
+    <text x="700" y="658" class="label">Aurora – Read Replica</text>
+
+    <!-- EFS -->
+    <rect class="card" x="980" y="70" width="180" height="80"/>
+    <text x="990" y="100" class="label">Amazon EFS</text>
+    <text x="990" y="118">WP‑Dateien</text>
+
+    <!-- MongoDB Atlas (outside VPC to the right) -->
+    <rect class="card" x="1210" y="280" width="170" height="120"/>
+    <text x="1220" y="308" class="label">MongoDB Atlas</text>
+    <text x="1220" y="326">Login/Auth DB</text>
+    <text x="1220" y="344">SRV/Conn String</text>
+
+    <!-- PrivateLink/VPC Peering box -->
+    <rect class="card" x="1120" y="310" width="80" height="60"/>
+    <text x="1130" y="340" class="label">PrivateLink</text>
+    <text x="1130" y="356">/ Peering</text>
+
+    <!-- Connections -->
+    <path class="arrow" d="M160,110 C190,110 210,150 220,150" />
+    <path class="arrow" d="M160,210 C190,210 210,150 220,150" />
+    <path class="arrow" d="M160,320 C190,320 210,150 220,150" />
+
+    <path class="arrow" d="M330,200 L330,240" />
+
+    <path class="arrow" d="M340,495 C370,495 420,495 470,495" /> <!-- ALB to WP A -->
+    <path class="arrow" d="M330,285 C330,350 760,430 780,450" /> <!-- ALB to WP B -->
+
+    <!-- App -> Aurora -->
+    <path class="arrow" d="M340,540 C360,600 360,620 360,630" />
+    <path class="arrow" d="M780,540 C800,600 800,620 800,630" />
+    <path class="arrow" d="M470,675 C550,675 650,675 690,675" />
+
+    <!-- EFS links to WP instances -->
+    <path class="arrow" d="M1070,150 C1070,210 1070,460 870,495" />
+    <path class="arrow" d="M1070,150 C1070,210 1070,460 430,495" />
+
+    <!-- WP -> PrivateLink -> MongoDB Atlas -->
+    <path class="arrow2" d="M870,495 C1040,495 1140,360 1160,340" />
+    <path class="arrow2" d="M430,495 C980,495 1140,360 1160,340" />
+    <path class="arrow2" d="M1200,340 C1210,340 1210,340 1210,340" />
+
+    <!-- Outbound via NAT (dashed style could be added, keep simple) -->
+    <path class="arrow" d="M430,285 C500,285 500,270 450,270" />
+    <path class="arrow" d="M880,285 C910,285 910,270 860,270" />
+
+    <text x="255" y="228">ALB in Public Subnet (AZ A)</text>
+    <text x="685" y="228">NAT in Public Subnet (AZ B)</text>
+    <text x="1188" y="305">externe VPC</text>
+  </svg>
+
+  <section class="wrap" style="padding-left:0">
+    <h2>Login mit MongoDB Atlas – Einbindung</h2>
+    <ul>
+      <li><strong>Verbindung:</strong> Über <em>AWS PrivateLink</em> (empfohlen) oder <em>VPC‑Peering</em> zwischen deiner VPC und dem Atlas‑Projekt. Dadurch bleibt der Verkehr privat (keine öffentliche IP notwendig).</li>
+      <li><strong>Security Groups / NACL:</strong> Erlaube aus den App‑Subnetzen ausgehende Verbindungen zu den Atlas‑Endpoints (Ports 27017/27015 je nach Cluster‑Config).</li>
+      <li><strong>Secrets:</strong> Lege den MongoDB Connection String als Secret in <em>AWS Secrets Manager</em> ab und injiziere ihn per User‑Data/SSM Parameter in die EC2‑Instanzen.</li>
+      <li><strong>WordPress‑Integration:</strong> Für Logins nutze ein Plugin/Service, der gegen Atlas authentifiziert (z. B. eigener Node‑Service oder PHP‑Bridge), während WordPress‑Kerndaten weiterhin in <em>Aurora</em> liegen.</li>
+      <li><strong>Observability:</strong> Aktiviere Atlas Alerts/Monitoring und setze ALB/EC2 Health‑Checks passend.</li>
+    </ul>
+  </section>
+</div>
+</body>
+</html>

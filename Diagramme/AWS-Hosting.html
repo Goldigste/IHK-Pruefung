@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WordPress auf AWS – Referenzarchitektur (ohne ElastiCache & ohne EFS Mount Targets)</title>
+<style>
+  :root{
+    --bg:#0b1020;--ink:#e9ecf1;--muted:#9fb0d0;--card:#121a33;--line:#2a3a6a;
+    --green:#27ae60;--blue:#4aa3ff;--purple:#9b59b6;--orange:#f39c12;--pink:#ff6b81;
+  }
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif}
+  header{padding:18px 20px;border-bottom:1px solid #1c2750;background:#0d1430;position:sticky;top:0}
+  h1{margin:0;font-size:clamp(18px,2vw,22px)}
+  .wrap{max-width:1200px;margin:24px auto;padding:0 16px}
+  .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0 22px 0}
+  .pill{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 12px;font-size:14px;color:var(--muted)}
+  .note{color:var(--muted);font-size:14px}
+  /* SVG helpers */
+  svg{width:100%;height:auto;background:#0b1020;border:1px solid #1c2750;border-radius:12px;box-shadow:0 6px 30px rgba(0,0,0,.35)}
+  text{font-family:inherit;fill:var(--ink);font-size:12px}
+  .box{fill:rgba(255,255,255,0.02);stroke:#284077;stroke-width:1.2}
+  .zone{fill:rgba(106,166,255,0.07);stroke:#375a9e;stroke-dasharray:4 3}
+  .pub{fill:rgba(39, 174, 96,0.10);stroke:#2e8b57}
+  .priv{fill:rgba(96,125,139,0.12);stroke:#3a5568}
+  .card{fill:#111936;stroke:#2a3a6a;rx:10;ry:10}
+  .tag{fill:#0f1a3a;stroke:#3a558a}
+  .arrow{stroke:#6aa6ff;stroke-width:1.5;fill:none;marker-end:url(#arrow)}
+  .arrow2{stroke:#27ae60;stroke-width:1.5;fill:none;marker-end:url(#arrow)}
+  .label{font-weight:700}
+  .badge{fill:#0f1a3a;stroke:#375a9e}
+</style>
+</head>
+<body>
+<header>
+  <h1>WordPress auf AWS – Architekturübersicht (Multi‑AZ) — <span style="color:#9fb0d0">ohne ElastiCache & ohne EFS Mount Targets</span></h1>
+</header>
+
+<div class="wrap">
+  <div class="legend">
+    <div class="pill">⚙️ Komponenten: Route 53, CloudFront, S3 (statische Assets), Internet Gateway, ALB, NAT, Bastion</div>
+    <div class="pill">🧩 App‑Ebene: EC2/WordPress (Auto Scaling) in privaten Subnetzen (2 AZs)</div>
+    <div class="pill">🗄️ Datenebene: Amazon Aurora (Master + Read Replica), Amazon EFS (gemeinsames WP‑Dateisystem)</div>
+    <div class="pill">🔒 SG/Best Practices: ALB→WP, WP→DB, Outbound via NAT, EFS gemeinsam für <code>wp-content</code></div>
+  </div>
+  <p class="note">Hinweis: Dieses Diagramm enthält alle Kernelemente der Vorlage – <strong>ElastiCache for Memcached</strong> und <strong>EFS Mount Targets</strong> sind bewusst <em>weggelassen</em>.</p>
+
+  <svg viewBox="0 0 1200 820" role="img" aria-label="AWS Architekturdiagramm für WordPress ohne ElastiCache & EFS Mount Targets">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#6aa6ff" />
+      </marker>
+    </defs>
+
+    <!-- Region / VPC -->
+    <rect class="zone" x="180" y="40" width="980" height="740" rx="12"/>
+    <text x="190" y="60" class="label">Region</text>
+
+    <rect class="box" x="200" y="80" width="940" height="680" rx="12"/>
+    <text x="210" y="100" class="label">VPC</text>
+
+    <!-- Edge / Left column: Route 53, CloudFront, S3 -->
+    <rect class="card" x="20" y="70" width="140" height="80"/>
+    <text x="30" y="95" class="label">Route 53</text>
+    <text x="30" y="115">DNS</text>
+
+    <rect class="card" x="20" y="170" width="140" height="90"/>
+    <text x="30" y="200" class="label">CloudFront</text>
+    <text x="30" y="220">CDN / WAF</text>
+
+    <rect class="card" x="20" y="280" width="140" height="90"/>
+    <text x="30" y="310" class="label">S3 Bucket</text>
+    <text x="30" y="330">WP‑Assets</text>
+
+    <!-- Internet Gateway -->
+    <rect class="card" x="220" y="120" width="160" height="60"/>
+    <text x="230" y="150" class="label">Internet Gateway</text>
+
+    <!-- ALB (Public Subnet) -->
+    <rect class="pub" x="220" y="200" width="420" height="180" rx="10"/>
+    <text x="230" y="218" class="label">Public Subnet (AZ A)</text>
+
+    <rect class="card" x="250" y="240" width="180" height="90"/>
+    <text x="260" y="268" class="label">Application</text>
+    <text x="260" y="286" class="label">Load Balancer</text>
+
+    <!-- NAT & Bastion -->
+    <rect class="card" x="450" y="240" width="170" height="60"/>
+    <text x="460" y="270" class="label">NAT Gateway (AZ A)</text>
+
+    <rect class="card" x="450" y="310" width="170" height="60"/>
+    <text x="460" y="340" class="label">Bastion (optional)</text>
+
+    <!-- Public Subnet AZ B -->
+    <rect class="pub" x="660" y="200" width="460" height="180" rx="10"/>
+    <text x="670" y="218" class="label">Public Subnet (AZ B)</text>
+    <rect class="card" x="680" y="240" width="180" height="60"/>
+    <text x="690" y="270" class="label">NAT Gateway (AZ B)</text>
+
+    <!-- Private App Subnets -->
+    <rect class="priv" x="220" y="410" width="420" height="160" rx="10"/>
+    <text x="230" y="428" class="label">Private Subnet (App) – AZ A</text>
+    <rect class="card" x="250" y="450" width="180" height="90"/>
+    <text x="260" y="478" class="label">WordPress</text>
+    <text x="260" y="496">EC2 – Auto Scaling</text>
+
+    <rect class="priv" x="660" y="410" width="460" height="160" rx="10"/>
+    <text x="670" y="428" class="label">Private Subnet (App) – AZ B</text>
+    <rect class="card" x="690" y="450" width="180" height="90"/>
+    <text x="700" y="478" class="label">WordPress</text>
+    <text x="700" y="496">EC2 – Auto Scaling</text>
+
+    <!-- Private Data Subnets -->
+    <rect class="priv" x="220" y="590" width="420" height="150" rx="10"/>
+    <text x="230" y="608" class="label">Private Subnet (Data) – AZ A</text>
+    <rect class="card" x="250" y="630" width="200" height="80"/>
+    <text x="260" y="658" class="label">Aurora – Master</text>
+
+    <rect class="priv" x="660" y="590" width="460" height="150" rx="10"/>
+    <text x="670" y="608" class="label">Private Subnet (Data) – AZ B</text>
+    <rect class="card" x="690" y="630" width="220" height="80"/>
+    <text x="700" y="658" class="label">Aurora – Read Replica</text>
+
+    <!-- EFS (global in VPC, ohne Mount-Target-Details) -->
+    <rect class="card" x="940" y="70" width="180" height="80"/>
+    <text x="950" y="100" class="label">Amazon EFS</text>
+    <text x="950" y="118">WP‑Dateien</text>
+
+    <!-- Connections -->
+    <path class="arrow" d="M160,110 C190,110 210,150 220,150" />
+    <path class="arrow" d="M160,210 C190,210 210,150 220,150" />
+    <path class="arrow" d="M160,320 C190,320 210,150 220,150" />
+
+    <path class="arrow" d="M330,200 L330,240" />
+
+    <path class="arrow2" d="M430,495 C460,495 600,495 690,495" />
+
+    <path class="arrow" d="M340,540 C360,600 360,620 360,630" />
+    <path class="arrow" d="M780,540 C800,600 800,620 800,630" />
+    <path class="arrow" d="M470,675 C550,675 650,675 690,675" />
+
+    <path class="arrow" d="M430,285 C500,285 500,270 450,270" />
+    <path class="arrow" d="M880,285 C910,285 910,270 860,270" />
+
+    <path class="arrow" d="M340,495 C370,495 420,495 470,495" /> <!-- ALB to WP AZ A -->
+    <path class="arrow" d="M430,285 C430,350 430,430 340,450" /> <!-- ALB to App subnet -->
+
+    <path class="arrow" d="M330,285 C330,350 760,430 780,450" /> <!-- ALB to WP AZ B -->
+
+    <!-- EFS links to WP instances -->
+    <path class="arrow" d="M1030,150 C1030,200 1030,460 870,495" />
+    <path class="arrow" d="M1030,150 C1030,200 1030,460 430,495" />
+
+    <!-- Labels for flows -->
+    <text x="40" y="64" class="label">Edge</text>
+    <text x="255" y="228">ALB in Public Subnet (AZ A)</text>
+    <text x="685" y="228">NAT in Public Subnet (AZ B)</text>
+  </svg>
+
+  <section class="wrap" style="padding-left:0">
+    <h2>Kurzbeschreibung des Datenflusses</h2>
+    <ol>
+      <li><strong>Route 53</strong> löst die Domain auf und zeigt auf <strong>CloudFront</strong>.</li>
+      <li><strong>CloudFront</strong> bedient statische WordPress‑Assets direkt aus <strong>S3</strong> und leitet dynamische Anfragen an den <strong>ALB</strong> weiter.</li>
+      <li>Der <strong>Internet Gateway</strong> ermöglicht den eingehenden Verkehr zum <strong>ALB</strong> in den <em>Public Subnets</em>.</li>
+      <li>Der <strong>ALB</strong> verteilt Anfragen auf Auto‑Scaling <strong>WordPress‑EC2</strong> in <em>privaten App‑Subnetzen beider AZs</em>.</li>
+      <li>Instanzen nutzen <strong>NAT Gateways</strong> für ausgehenden Internet‑Zugriff (Updates, Repos).</li>
+      <li><strong>Aurora</strong>: Schreibzugriffe auf den <em>Master</em>, Lesezugriffe vorzugsweise auf die <em>Read Replica</em> (Cluster‑Endpoints empfohlen).</li>
+      <li><strong>EFS</strong> speichert gemeinsam genutzte WP‑Daten (<code>wp-content</code>, Medien, Themes, Plugins). <em>Mount‑Targets sind hier bewusst nicht dargestellt.</em></li>
+    </ol>
+  </section>
+</div>
+</body>
+</html>
